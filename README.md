@@ -43,5 +43,9 @@ Open `http://localhost:3000` in your browser.
 2. Go to [vercel.com/new](https://vercel.com/new), import your repository, and click **Deploy**.
    (`vercel.json` at the repo root is pre-configured to build `web/` into `web/out`.)
 
-### Option B: GitHub Pages
-Run `NEXT_PUBLIC_BASE_PATH="/<your-repo-name>" npm run build` inside `web/` and publish `web/out/`.
+### Option B: GitHub Pages (Free Branch Deployment — No Actions Required)
+Run the included static branch deployer:
+```bash
+./scripts/deploy_gh_pages.sh narayans-quant-cookbook
+```
+It builds `web/out/` with `NEXT_PUBLIC_BASE_PATH="/narayans-quant-cookbook"`, adds `.nojekyll`, and pushes directly to the `gh-pages` branch.
