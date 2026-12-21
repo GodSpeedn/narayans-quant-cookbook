@@ -1,0 +1,17 @@
+# Python
+.venv/
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+data_cache/
+
+# Node / Next.js
+web/node_modules/
+web/.next/
+web/out/
+.vercel/
+
+# OS
+.DS_Store
+*.log

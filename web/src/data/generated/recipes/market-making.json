@@ -1,0 +1,2617 @@
+{
+  "number": "06",
+  "slug": "market-making",
+  "title": "Market Making",
+  "chapter": "Microstructure & Execution",
+  "chapter_slug": "microstructure",
+  "tagline": "Quote bid-ask liquidity while dynamically skewing prices to control inventory risk.",
+  "asset_class": "Limit Order Book Microstructure (Simulated Poisson Tick Stream)",
+  "horizon": "Ultra-Short / Millisecond\u2013Minute",
+  "complexity": "Advanced",
+  "math_tools": [
+    "Avellaneda-Stoikov HJB Control",
+    "Reservation Price",
+    "Poisson Arrival Intensity"
+  ],
+  "alpha_source": "Bid-ask spread capture net of adverse selection & inventory risk",
+  "capacity": "High across electronic market makers; constrained by tick speed & toxic flow",
+  "typical_turnover": "Extreme (hundreds to thousands of round-trips per day)",
+  "skew_profile": "High Sharpe in balanced flow; sharp drawdowns when hit by informed directional sweeps",
+  "key_failure_mode": "Adverse selection ('getting run over' by toxic informed order flow)",
+  "lab_type": "market_making",
+  "intuition": [
+    "Market makers stand ready to buy at the bid and sell at the ask, earning the bid-ask spread for providing continuous immediacy. Their core tension is balancing spread capture against inventory risk: holding excessive long or short inventory exposes the book to mid-price drift.",
+    "In the Avellaneda-Stoikov (2008) model, the market maker computes a subjective reservation price skewed away from current inventory\u2014lowering both bid and ask when long to attract buyers and deter sellers\u2014while widening optimal spread when volatility or risk aversion increases."
+  ],
+  "math_blocks": [
+    {
+      "label": "Reservation (Indifference) Price",
+      "latex": "r(s, q, t) = s - q \\gamma \\sigma^2 (T - t)",
+      "explanation": "Shifts fair value downward when holding positive inventory q > 0, skewing quotes to offload risk."
+    },
+    {
+      "label": "Optimal Bid\u2013Ask Spread",
+      "latex": "\\delta^a + \\delta^b = \\gamma\\sigma^2(T-t) + \\frac{2}{\\gamma}\\ln\\!\\left(1 + \\frac{\\gamma}{\\kappa}\\right)",
+      "explanation": "Balances inventory variance penalty gamma*sigma^2 against order-book fill elasticity kappa."
+    }
+  ],
+  "warnings": [
+    "Adverse Selection: Informed institutional sweeps pick off stale quotes right before mid-price jumps.",
+    "Queue Priority & Latency: Real exchange fills depend on FIFO queue position and co-located round-trip latency.",
+    "Simulated Microstructure: Live demo uses a stochastic Poisson arrival simulator rather than raw nanosecond exchange PCAP."
+  ],
+  "variations": [
+    {
+      "title": "Gu\u00e9ant-Lehalle Inventory-Bounded Quoting",
+      "thesis": "Solve the HJB ODE with hard inventory bounds [-Q, +Q] so spreads asymmetrically widen as inventory nears limits.",
+      "tweak": "Use asymptotic finite-inventory matrix exponential solution from Gu\u00e9ant et al. (2013)."
+    },
+    {
+      "title": "Microprice-Anchored Quoting",
+      "thesis": "Center quotes around the L2 Order-Book Imbalance microprice instead of raw mid-price to dodge toxic flow.",
+      "tweak": "Replace s_t with Stoikov (2018) Markovian microprice estimator."
+    },
+    {
+      "title": "VPIN Toxicity Quote Widening",
+      "thesis": "Automatically widen half-spread or pull passive quotes whenever real-time VPIN flow toxicity breaches the 90th percentile.",
+      "tweak": "Multiply half-spread by (1 + alpha * max(0, VPIN - VPIN_crit))."
+    }
+  ],
+  "papers": [
+    {
+      "authors": "Avellaneda & Stoikov",
+      "year": 2008,
+      "title": "High-frequency trading in a limit order book",
+      "venue": "Quantitative Finance",
+      "url": "https://doi.org/10.1080/14697680701381228",
+      "takeaway": "Foundational stochastic-control derivation of reservation price and optimal quoting spread."
+    },
+    {
+      "authors": "Stoikov",
+      "year": 2018,
+      "title": "The micro-price: a high-frequency estimator of future prices",
+      "venue": "Quantitative Finance",
+      "url": "https://doi.org/10.1080/14697688.2018.1489139",
+      "takeaway": "Constructs martingale short-horizon fair price conditioned on bid/ask imbalance."
+    }
+  ],
+  "param_controls": [],
+  "provenance": "simulated_poisson_lob",
+  "universe": [
+    "Simulated L1/L2 Continuous Double Auction"
+  ],
+  "code": "def run_market_making_episode(\n    gamma: float = 0.10,\n    kappa: float = 1.5,\n    sigma: float = 2.0,\n    max_inventory: int = 20,\n) -> dict[str, Any]:\n    \"\"\"Run Avellaneda-Stoikov optimal quoting episode with inventory skew.\"\"\"\n    return simulate_avellaneda_stoikov(\n        n_steps=280,\n        gamma=gamma,\n        kappa=kappa,\n        sigma=sigma,\n        max_inventory=max_inventory,\n        seed=42,\n    )\n",
+  "labData": {
+    "baseline": {
+      "series": [
+        {
+          "step": 0,
+          "mid": 100.0,
+          "bid": 99.1546,
+          "ask": 100.8454,
+          "reservation": 100.0,
+          "inventory": 0,
+          "pnl": 0.0
+        },
+        {
+          "step": 1,
+          "mid": 100.0867,
+          "bid": 99.2419,
+          "ask": 100.9314,
+          "reservation": 100.0867,
+          "inventory": -1,
+          "pnl": 0.8447
+        },
+        {
+          "step": 2,
+          "mid": 99.9363,
+          "bid": 99.4896,
+          "ask": 101.1777,
+          "reservation": 100.3336,
+          "inventory": -1,
+          "pnl": 0.9951
+        },
+        {
+          "step": 3,
+          "mid": 99.9344,
+          "bid": 99.487,
+          "ask": 101.1737,
+          "reservation": 100.3304,
+          "inventory": -1,
+          "pnl": 0.997
+        },
+        {
+          "step": 4,
+          "mid": 100.0242,
+          "bid": 99.5761,
+          "ask": 101.2615,
+          "reservation": 100.4188,
+          "inventory": -1,
+          "pnl": 0.9072
+        },
+        {
+          "step": 5,
+          "mid": 100.0781,
+          "bid": 99.6294,
+          "ask": 101.3135,
+          "reservation": 100.4715,
+          "inventory": 0,
+          "pnl": 1.3019
+        },
+        {
+          "step": 6,
+          "mid": 99.9674,
+          "bid": 99.126,
+          "ask": 100.8088,
+          "reservation": 99.9674,
+          "inventory": 0,
+          "pnl": 1.3019
+        },
+        {
+          "step": 7,
+          "mid": 99.9461,
+          "bid": 99.1054,
+          "ask": 100.7868,
+          "reservation": 99.9461,
+          "inventory": 0,
+          "pnl": 1.3019
+        },
+        {
+          "step": 8,
+          "mid": 99.9282,
+          "bid": 99.0882,
+          "ask": 100.7683,
+          "reservation": 99.9282,
+          "inventory": 0,
+          "pnl": 1.3019
+        },
+        {
+          "step": 9,
+          "mid": 99.9897,
+          "bid": 99.1503,
+          "ask": 100.8291,
+          "reservation": 99.9897,
+          "inventory": 1,
+          "pnl": 2.1413
+        },
+        {
+          "step": 10,
+          "mid": 100.0394,
+          "bid": 98.8141,
+          "ask": 100.4915,
+          "reservation": 99.6528,
+          "inventory": 1,
+          "pnl": 2.1911
+        },
+        {
+          "step": 11,
+          "mid": 99.9803,
+          "bid": 98.7569,
+          "ask": 100.433,
+          "reservation": 99.595,
+          "inventory": 1,
+          "pnl": 2.1319
+        },
+        {
+          "step": 12,
+          "mid": 100.1107,
+          "bid": 98.8893,
+          "ask": 100.564,
+          "reservation": 99.7267,
+          "inventory": 1,
+          "pnl": 2.2623
+        },
+        {
+          "step": 13,
+          "mid": 100.0155,
+          "bid": 98.7961,
+          "ask": 100.4695,
+          "reservation": 99.6328,
+          "inventory": 1,
+          "pnl": 2.1671
+        },
+        {
+          "step": 14,
+          "mid": 100.0782,
+          "bid": 98.8608,
+          "ask": 100.5329,
+          "reservation": 99.6968,
+          "inventory": 1,
+          "pnl": 2.2298
+        },
+        {
+          "step": 15,
+          "mid": 100.0917,
+          "bid": 98.8763,
+          "ask": 100.547,
+          "reservation": 99.7117,
+          "inventory": 1,
+          "pnl": 2.2433
+        },
+        {
+          "step": 16,
+          "mid": 100.1175,
+          "bid": 98.9041,
+          "ask": 100.5735,
+          "reservation": 99.7388,
+          "inventory": 0,
+          "pnl": 2.7252
+        },
+        {
+          "step": 17,
+          "mid": 100.1509,
+          "bid": 99.3168,
+          "ask": 100.9849,
+          "reservation": 100.1509,
+          "inventory": 0,
+          "pnl": 2.7252
+        },
+        {
+          "step": 18,
+          "mid": 100.1139,
+          "bid": 99.2806,
+          "ask": 100.9473,
+          "reservation": 100.1139,
+          "inventory": 0,
+          "pnl": 2.7252
+        },
+        {
+          "step": 19,
+          "mid": 100.0822,
+          "bid": 99.2495,
+          "ask": 100.9149,
+          "reservation": 100.0822,
+          "inventory": 1,
+          "pnl": 3.5579
+        },
+        {
+          "step": 20,
+          "mid": 100.194,
+          "bid": 98.9886,
+          "ask": 100.6527,
+          "reservation": 99.8206,
+          "inventory": 1,
+          "pnl": 3.6697
+        },
+        {
+          "step": 21,
+          "mid": 100.2128,
+          "bid": 99.0094,
+          "ask": 100.6722,
+          "reservation": 99.8408,
+          "inventory": 1,
+          "pnl": 3.6885
+        },
+        {
+          "step": 22,
+          "mid": 100.3044,
+          "bid": 99.103,
+          "ask": 100.7644,
+          "reservation": 99.9337,
+          "inventory": 2,
+          "pnl": 4.9815
+        },
+        {
+          "step": 23,
+          "mid": 100.4034,
+          "bid": 98.8347,
+          "ask": 100.4948,
+          "reservation": 99.6648,
+          "inventory": 2,
+          "pnl": 5.1796
+        },
+        {
+          "step": 24,
+          "mid": 100.2726,
+          "bid": 98.7072,
+          "ask": 100.366,
+          "reservation": 99.5366,
+          "inventory": 1,
+          "pnl": 5.0113
+        },
+        {
+          "step": 25,
+          "mid": 100.289,
+          "bid": 99.0936,
+          "ask": 100.7511,
+          "reservation": 99.9224,
+          "inventory": 1,
+          "pnl": 5.0277
+        },
+        {
+          "step": 26,
+          "mid": 100.3073,
+          "bid": 99.114,
+          "ask": 100.7701,
+          "reservation": 99.942,
+          "inventory": 1,
+          "pnl": 5.046
+        },
+        {
+          "step": 27,
+          "mid": 100.3601,
+          "bid": 99.1687,
+          "ask": 100.8235,
+          "reservation": 99.9961,
+          "inventory": 0,
+          "pnl": 5.5621
+        },
+        {
+          "step": 28,
+          "mid": 100.316,
+          "bid": 99.4893,
+          "ask": 101.1427,
+          "reservation": 100.316,
+          "inventory": 0,
+          "pnl": 5.5621
+        },
+        {
+          "step": 29,
+          "mid": 100.2618,
+          "bid": 99.4358,
+          "ask": 101.0879,
+          "reservation": 100.2618,
+          "inventory": 0,
+          "pnl": 5.5621
+        },
+        {
+          "step": 30,
+          "mid": 100.3134,
+          "bid": 99.488,
+          "ask": 101.1387,
+          "reservation": 100.3134,
+          "inventory": 0,
+          "pnl": 5.5621
+        },
+        {
+          "step": 31,
+          "mid": 100.2645,
+          "bid": 99.4398,
+          "ask": 101.0892,
+          "reservation": 100.2645,
+          "inventory": 0,
+          "pnl": 5.5621
+        },
+        {
+          "step": 32,
+          "mid": 100.0974,
+          "bid": 99.2733,
+          "ask": 100.9214,
+          "reservation": 100.0974,
+          "inventory": 1,
+          "pnl": 6.3862
+        },
+        {
+          "step": 33,
+          "mid": 100.1436,
+          "bid": 98.9642,
+          "ask": 100.6109,
+          "reservation": 99.7876,
+          "inventory": 1,
+          "pnl": 6.4324
+        },
+        {
+          "step": 34,
+          "mid": 100.2936,
+          "bid": 99.1162,
+          "ask": 100.7616,
+          "reservation": 99.9389,
+          "inventory": 1,
+          "pnl": 6.5824
+        },
+        {
+          "step": 35,
+          "mid": 100.1858,
+          "bid": 99.0104,
+          "ask": 100.6545,
+          "reservation": 99.8324,
+          "inventory": 0,
+          "pnl": 6.9433
+        },
+        {
+          "step": 36,
+          "mid": 100.1466,
+          "bid": 99.3252,
+          "ask": 100.968,
+          "reservation": 100.1466,
+          "inventory": 0,
+          "pnl": 6.9433
+        },
+        {
+          "step": 37,
+          "mid": 100.1968,
+          "bid": 99.3761,
+          "ask": 101.0175,
+          "reservation": 100.1968,
+          "inventory": 0,
+          "pnl": 6.9433
+        },
+        {
+          "step": 38,
+          "mid": 100.0298,
+          "bid": 99.2098,
+          "ask": 100.8499,
+          "reservation": 100.0298,
+          "inventory": 0,
+          "pnl": 6.9433
+        },
+        {
+          "step": 39,
+          "mid": 100.0567,
+          "bid": 99.2373,
+          "ask": 100.8761,
+          "reservation": 100.0567,
+          "inventory": 0,
+          "pnl": 6.9433
+        },
+        {
+          "step": 40,
+          "mid": 100.029,
+          "bid": 99.2103,
+          "ask": 100.8478,
+          "reservation": 100.029,
+          "inventory": 1,
+          "pnl": 7.762
+        },
+        {
+          "step": 41,
+          "mid": 100.0544,
+          "bid": 98.8911,
+          "ask": 100.5272,
+          "reservation": 99.7091,
+          "inventory": 1,
+          "pnl": 7.7874
+        },
+        {
+          "step": 42,
+          "mid": 100.0956,
+          "bid": 98.9343,
+          "ask": 100.569,
+          "reservation": 99.7516,
+          "inventory": 1,
+          "pnl": 7.8286
+        },
+        {
+          "step": 43,
+          "mid": 100.0218,
+          "bid": 98.8624,
+          "ask": 100.4958,
+          "reservation": 99.6791,
+          "inventory": 1,
+          "pnl": 7.7548
+        },
+        {
+          "step": 44,
+          "mid": 99.8628,
+          "bid": 98.7054,
+          "ask": 100.3375,
+          "reservation": 99.5215,
+          "inventory": 0,
+          "pnl": 8.0705
+        },
+        {
+          "step": 45,
+          "mid": 99.693,
+          "bid": 98.8776,
+          "ask": 100.5084,
+          "reservation": 99.693,
+          "inventory": 0,
+          "pnl": 8.0705
+        },
+        {
+          "step": 46,
+          "mid": 99.7898,
+          "bid": 98.975,
+          "ask": 100.6045,
+          "reservation": 99.7898,
+          "inventory": 0,
+          "pnl": 8.0705
+        },
+        {
+          "step": 47,
+          "mid": 99.8376,
+          "bid": 99.0236,
+          "ask": 100.6517,
+          "reservation": 99.8376,
+          "inventory": 0,
+          "pnl": 8.0705
+        },
+        {
+          "step": 48,
+          "mid": 99.8685,
+          "bid": 99.0551,
+          "ask": 100.6819,
+          "reservation": 99.8685,
+          "inventory": 0,
+          "pnl": 8.0705
+        },
+        {
+          "step": 49,
+          "mid": 99.7978,
+          "bid": 98.9851,
+          "ask": 100.6106,
+          "reservation": 99.7978,
+          "inventory": 1,
+          "pnl": 8.8832
+        },
+        {
+          "step": 50,
+          "mid": 99.816,
+          "bid": 98.6706,
+          "ask": 100.2947,
+          "reservation": 99.4826,
+          "inventory": 1,
+          "pnl": 8.9014
+        },
+        {
+          "step": 51,
+          "mid": 99.6226,
+          "bid": 98.4792,
+          "ask": 100.102,
+          "reservation": 99.2906,
+          "inventory": 1,
+          "pnl": 8.708
+        },
+        {
+          "step": 52,
+          "mid": 99.655,
+          "bid": 98.5136,
+          "ask": 100.1351,
+          "reservation": 99.3243,
+          "inventory": 1,
+          "pnl": 8.7404
+        },
+        {
+          "step": 53,
+          "mid": 99.7685,
+          "bid": 98.6291,
+          "ask": 100.2492,
+          "reservation": 99.4392,
+          "inventory": 1,
+          "pnl": 8.8539
+        },
+        {
+          "step": 54,
+          "mid": 99.657,
+          "bid": 98.5197,
+          "ask": 100.1384,
+          "reservation": 99.329,
+          "inventory": 1,
+          "pnl": 8.7424
+        },
+        {
+          "step": 55,
+          "mid": 99.5622,
+          "bid": 98.4268,
+          "ask": 100.0442,
+          "reservation": 99.2355,
+          "inventory": 1,
+          "pnl": 8.6476
+        },
+        {
+          "step": 56,
+          "mid": 99.6698,
+          "bid": 98.5364,
+          "ask": 100.1525,
+          "reservation": 99.3444,
+          "inventory": 1,
+          "pnl": 8.7552
+        },
+        {
+          "step": 57,
+          "mid": 99.6651,
+          "bid": 98.5337,
+          "ask": 100.1484,
+          "reservation": 99.3411,
+          "inventory": 0,
+          "pnl": 9.2338
+        },
+        {
+          "step": 58,
+          "mid": 99.6125,
+          "bid": 98.8058,
+          "ask": 100.4192,
+          "reservation": 99.6125,
+          "inventory": 0,
+          "pnl": 9.2338
+        },
+        {
+          "step": 59,
+          "mid": 99.6324,
+          "bid": 98.8264,
+          "ask": 100.4385,
+          "reservation": 99.6324,
+          "inventory": 0,
+          "pnl": 9.2338
+        },
+        {
+          "step": 60,
+          "mid": 99.6188,
+          "bid": 98.8134,
+          "ask": 100.4241,
+          "reservation": 99.6188,
+          "inventory": 0,
+          "pnl": 9.2338
+        },
+        {
+          "step": 61,
+          "mid": 99.6441,
+          "bid": 98.8394,
+          "ask": 100.4488,
+          "reservation": 99.6441,
+          "inventory": 0,
+          "pnl": 9.2338
+        },
+        {
+          "step": 62,
+          "mid": 99.6936,
+          "bid": 98.8895,
+          "ask": 100.4976,
+          "reservation": 99.6936,
+          "inventory": 0,
+          "pnl": 9.2338
+        },
+        {
+          "step": 63,
+          "mid": 99.5522,
+          "bid": 98.7488,
+          "ask": 100.3556,
+          "reservation": 99.5522,
+          "inventory": -1,
+          "pnl": 10.0372
+        },
+        {
+          "step": 64,
+          "mid": 99.7512,
+          "bid": 99.2632,
+          "ask": 100.8686,
+          "reservation": 100.0659,
+          "inventory": 0,
+          "pnl": 10.3262
+        },
+        {
+          "step": 65,
+          "mid": 99.92,
+          "bid": 99.1179,
+          "ask": 100.722,
+          "reservation": 99.92,
+          "inventory": 0,
+          "pnl": 10.3262
+        },
+        {
+          "step": 66,
+          "mid": 99.8167,
+          "bid": 99.0153,
+          "ask": 100.6181,
+          "reservation": 99.8167,
+          "inventory": 0,
+          "pnl": 10.3262
+        },
+        {
+          "step": 67,
+          "mid": 99.8161,
+          "bid": 99.0154,
+          "ask": 100.6168,
+          "reservation": 99.8161,
+          "inventory": -1,
+          "pnl": 11.127
+        },
+        {
+          "step": 68,
+          "mid": 99.9786,
+          "bid": 99.4879,
+          "ask": 101.088,
+          "reservation": 100.2879,
+          "inventory": 0,
+          "pnl": 11.4552
+        },
+        {
+          "step": 69,
+          "mid": 99.7419,
+          "bid": 98.9425,
+          "ask": 100.5413,
+          "reservation": 99.7419,
+          "inventory": 0,
+          "pnl": 11.4552
+        },
+        {
+          "step": 70,
+          "mid": 99.6011,
+          "bid": 98.8024,
+          "ask": 100.3999,
+          "reservation": 99.6011,
+          "inventory": 0,
+          "pnl": 11.4552
+        },
+        {
+          "step": 71,
+          "mid": 99.7069,
+          "bid": 98.9088,
+          "ask": 100.5049,
+          "reservation": 99.7069,
+          "inventory": -1,
+          "pnl": 12.2532
+        },
+        {
+          "step": 72,
+          "mid": 99.651,
+          "bid": 99.1576,
+          "ask": 100.7524,
+          "reservation": 99.955,
+          "inventory": -1,
+          "pnl": 12.3091
+        },
+        {
+          "step": 73,
+          "mid": 99.7131,
+          "bid": 99.2191,
+          "ask": 100.8125,
+          "reservation": 100.0158,
+          "inventory": -1,
+          "pnl": 12.247
+        },
+        {
+          "step": 74,
+          "mid": 99.6328,
+          "bid": 99.138,
+          "ask": 100.7301,
+          "reservation": 99.9341,
+          "inventory": 0,
+          "pnl": 12.8221
+        },
+        {
+          "step": 75,
+          "mid": 99.6531,
+          "bid": 98.8578,
+          "ask": 100.4485,
+          "reservation": 99.6531,
+          "inventory": 0,
+          "pnl": 14.4128
+        },
+        {
+          "step": 76,
+          "mid": 99.6795,
+          "bid": 98.8848,
+          "ask": 100.4742,
+          "reservation": 99.6795,
+          "inventory": 0,
+          "pnl": 14.4128
+        },
+        {
+          "step": 77,
+          "mid": 99.581,
+          "bid": 98.7869,
+          "ask": 100.375,
+          "reservation": 99.581,
+          "inventory": 0,
+          "pnl": 14.4128
+        },
+        {
+          "step": 78,
+          "mid": 99.5128,
+          "bid": 98.7194,
+          "ask": 100.3062,
+          "reservation": 99.5128,
+          "inventory": 0,
+          "pnl": 15.9996
+        },
+        {
+          "step": 79,
+          "mid": 99.4286,
+          "bid": 98.6359,
+          "ask": 100.2213,
+          "reservation": 99.4286,
+          "inventory": 0,
+          "pnl": 15.9996
+        },
+        {
+          "step": 80,
+          "mid": 99.4098,
+          "bid": 98.6177,
+          "ask": 100.2019,
+          "reservation": 99.4098,
+          "inventory": 0,
+          "pnl": 15.9996
+        },
+        {
+          "step": 81,
+          "mid": 99.6651,
+          "bid": 98.8737,
+          "ask": 100.4565,
+          "reservation": 99.6651,
+          "inventory": 0,
+          "pnl": 15.9996
+        },
+        {
+          "step": 82,
+          "mid": 99.7949,
+          "bid": 99.0042,
+          "ask": 100.5856,
+          "reservation": 99.7949,
+          "inventory": 0,
+          "pnl": 15.9996
+        },
+        {
+          "step": 83,
+          "mid": 99.6255,
+          "bid": 98.8354,
+          "ask": 100.4155,
+          "reservation": 99.6255,
+          "inventory": 0,
+          "pnl": 15.9996
+        },
+        {
+          "step": 84,
+          "mid": 99.4988,
+          "bid": 98.7095,
+          "ask": 100.2882,
+          "reservation": 99.4988,
+          "inventory": -1,
+          "pnl": 16.789
+        },
+        {
+          "step": 85,
+          "mid": 99.3636,
+          "bid": 98.8615,
+          "ask": 100.4389,
+          "reservation": 99.6502,
+          "inventory": -1,
+          "pnl": 16.9243
+        },
+        {
+          "step": 86,
+          "mid": 99.5632,
+          "bid": 99.0604,
+          "ask": 100.6366,
+          "reservation": 99.8485,
+          "inventory": -1,
+          "pnl": 16.7246
+        },
+        {
+          "step": 87,
+          "mid": 99.6529,
+          "bid": 99.1495,
+          "ask": 100.7243,
+          "reservation": 99.9369,
+          "inventory": 0,
+          "pnl": 17.1383
+        },
+        {
+          "step": 88,
+          "mid": 99.6375,
+          "bid": 98.8508,
+          "ask": 100.4242,
+          "reservation": 99.6375,
+          "inventory": 0,
+          "pnl": 18.7117
+        },
+        {
+          "step": 89,
+          "mid": 99.6067,
+          "bid": 98.8207,
+          "ask": 100.3928,
+          "reservation": 99.6067,
+          "inventory": -1,
+          "pnl": 19.4978
+        },
+        {
+          "step": 90,
+          "mid": 99.6612,
+          "bid": 99.1558,
+          "ask": 100.7265,
+          "reservation": 99.9412,
+          "inventory": -1,
+          "pnl": 19.4433
+        },
+        {
+          "step": 91,
+          "mid": 99.7018,
+          "bid": 99.1957,
+          "ask": 100.7652,
+          "reservation": 99.9804,
+          "inventory": -1,
+          "pnl": 19.4027
+        },
+        {
+          "step": 92,
+          "mid": 99.6185,
+          "bid": 99.1117,
+          "ask": 100.6798,
+          "reservation": 99.8958,
+          "inventory": 0,
+          "pnl": 19.9927
+        },
+        {
+          "step": 93,
+          "mid": 99.9434,
+          "bid": 99.16,
+          "ask": 100.7268,
+          "reservation": 99.9434,
+          "inventory": 0,
+          "pnl": 19.9927
+        },
+        {
+          "step": 94,
+          "mid": 99.988,
+          "bid": 99.2052,
+          "ask": 100.7707,
+          "reservation": 99.988,
+          "inventory": 1,
+          "pnl": 20.7755
+        },
+        {
+          "step": 95,
+          "mid": 100.0181,
+          "bid": 98.9627,
+          "ask": 100.5268,
+          "reservation": 99.7448,
+          "inventory": 1,
+          "pnl": 20.8056
+        },
+        {
+          "step": 96,
+          "mid": 100.0485,
+          "bid": 98.9951,
+          "ask": 100.5578,
+          "reservation": 99.7765,
+          "inventory": 0,
+          "pnl": 21.3453
+        },
+        {
+          "step": 97,
+          "mid": 100.1555,
+          "bid": 99.3748,
+          "ask": 100.9363,
+          "reservation": 100.1555,
+          "inventory": 0,
+          "pnl": 21.3453
+        },
+        {
+          "step": 98,
+          "mid": 100.1011,
+          "bid": 99.321,
+          "ask": 100.8812,
+          "reservation": 100.1011,
+          "inventory": 0,
+          "pnl": 21.3453
+        },
+        {
+          "step": 99,
+          "mid": 100.0674,
+          "bid": 99.288,
+          "ask": 100.8467,
+          "reservation": 100.0674,
+          "inventory": 1,
+          "pnl": 22.1247
+        },
+        {
+          "step": 100,
+          "mid": 100.085,
+          "bid": 99.0396,
+          "ask": 100.597,
+          "reservation": 99.8183,
+          "inventory": 1,
+          "pnl": 22.1423
+        },
+        {
+          "step": 101,
+          "mid": 100.0576,
+          "bid": 99.0142,
+          "ask": 100.5703,
+          "reservation": 99.7923,
+          "inventory": 1,
+          "pnl": 22.115
+        },
+        {
+          "step": 102,
+          "mid": 100.0147,
+          "bid": 98.9733,
+          "ask": 100.5281,
+          "reservation": 99.7507,
+          "inventory": 1,
+          "pnl": 22.072
+        },
+        {
+          "step": 103,
+          "mid": 100.2141,
+          "bid": 99.1748,
+          "ask": 100.7282,
+          "reservation": 99.9515,
+          "inventory": 1,
+          "pnl": 22.2715
+        },
+        {
+          "step": 104,
+          "mid": 100.1762,
+          "bid": 99.1388,
+          "ask": 100.6909,
+          "reservation": 99.9149,
+          "inventory": 1,
+          "pnl": 22.2336
+        },
+        {
+          "step": 105,
+          "mid": 100.1376,
+          "bid": 99.1022,
+          "ask": 100.653,
+          "reservation": 99.8776,
+          "inventory": 1,
+          "pnl": 22.1949
+        },
+        {
+          "step": 106,
+          "mid": 100.3376,
+          "bid": 99.3042,
+          "ask": 100.8537,
+          "reservation": 100.0789,
+          "inventory": 1,
+          "pnl": 22.395
+        },
+        {
+          "step": 107,
+          "mid": 100.539,
+          "bid": 99.5076,
+          "ask": 101.0557,
+          "reservation": 100.2817,
+          "inventory": 1,
+          "pnl": 22.5963
+        },
+        {
+          "step": 108,
+          "mid": 100.5047,
+          "bid": 99.4754,
+          "ask": 101.0221,
+          "reservation": 100.2487,
+          "inventory": 1,
+          "pnl": 22.5621
+        },
+        {
+          "step": 109,
+          "mid": 100.619,
+          "bid": 99.5916,
+          "ask": 101.1371,
+          "reservation": 100.3643,
+          "inventory": 1,
+          "pnl": 22.6764
+        },
+        {
+          "step": 110,
+          "mid": 100.597,
+          "bid": 99.5716,
+          "ask": 101.1157,
+          "reservation": 100.3437,
+          "inventory": 0,
+          "pnl": 23.1731
+        },
+        {
+          "step": 111,
+          "mid": 100.8072,
+          "bid": 100.0358,
+          "ask": 101.5786,
+          "reservation": 100.8072,
+          "inventory": 1,
+          "pnl": 23.9445
+        },
+        {
+          "step": 112,
+          "mid": 100.7995,
+          "bid": 99.7781,
+          "ask": 101.3195,
+          "reservation": 100.5488,
+          "inventory": 1,
+          "pnl": 23.9367
+        },
+        {
+          "step": 113,
+          "mid": 100.974,
+          "bid": 99.9546,
+          "ask": 101.4947,
+          "reservation": 100.7247,
+          "inventory": 1,
+          "pnl": 24.1112
+        },
+        {
+          "step": 114,
+          "mid": 100.8569,
+          "bid": 99.8396,
+          "ask": 101.3783,
+          "reservation": 100.6089,
+          "inventory": 1,
+          "pnl": 23.9942
+        },
+        {
+          "step": 115,
+          "mid": 100.7794,
+          "bid": 99.7641,
+          "ask": 101.3015,
+          "reservation": 100.5328,
+          "inventory": 0,
+          "pnl": 24.4387
+        },
+        {
+          "step": 116,
+          "mid": 100.9129,
+          "bid": 100.1448,
+          "ask": 101.6809,
+          "reservation": 100.9129,
+          "inventory": 0,
+          "pnl": 24.4387
+        },
+        {
+          "step": 117,
+          "mid": 100.948,
+          "bid": 100.1806,
+          "ask": 101.7154,
+          "reservation": 100.948,
+          "inventory": 0,
+          "pnl": 24.4387
+        },
+        {
+          "step": 118,
+          "mid": 101.1346,
+          "bid": 100.3679,
+          "ask": 101.9013,
+          "reservation": 101.1346,
+          "inventory": 0,
+          "pnl": 24.4387
+        },
+        {
+          "step": 119,
+          "mid": 101.2029,
+          "bid": 100.4368,
+          "ask": 101.9689,
+          "reservation": 101.2029,
+          "inventory": 0,
+          "pnl": 25.9708
+        },
+        {
+          "step": 120,
+          "mid": 101.2454,
+          "bid": 100.48,
+          "ask": 102.0108,
+          "reservation": 101.2454,
+          "inventory": 0,
+          "pnl": 25.9708
+        },
+        {
+          "step": 121,
+          "mid": 101.3394,
+          "bid": 100.5746,
+          "ask": 102.1041,
+          "reservation": 101.3394,
+          "inventory": 0,
+          "pnl": 25.9708
+        },
+        {
+          "step": 122,
+          "mid": 101.3664,
+          "bid": 100.6024,
+          "ask": 102.1305,
+          "reservation": 101.3664,
+          "inventory": 0,
+          "pnl": 25.9708
+        },
+        {
+          "step": 123,
+          "mid": 101.3494,
+          "bid": 100.586,
+          "ask": 102.1128,
+          "reservation": 101.3494,
+          "inventory": -1,
+          "pnl": 26.7342
+        },
+        {
+          "step": 124,
+          "mid": 101.4648,
+          "bid": 100.9368,
+          "ask": 102.4622,
+          "reservation": 101.6995,
+          "inventory": -1,
+          "pnl": 26.6188
+        },
+        {
+          "step": 125,
+          "mid": 101.6359,
+          "bid": 101.1072,
+          "ask": 102.6313,
+          "reservation": 101.8692,
+          "inventory": -1,
+          "pnl": 26.4477
+        },
+        {
+          "step": 126,
+          "mid": 101.6593,
+          "bid": 101.1299,
+          "ask": 102.6526,
+          "reservation": 101.8913,
+          "inventory": -1,
+          "pnl": 26.4243
+        },
+        {
+          "step": 127,
+          "mid": 101.8127,
+          "bid": 101.2827,
+          "ask": 102.8041,
+          "reservation": 102.0434,
+          "inventory": -1,
+          "pnl": 26.2709
+        },
+        {
+          "step": 128,
+          "mid": 101.8767,
+          "bid": 101.346,
+          "ask": 102.8661,
+          "reservation": 102.106,
+          "inventory": -1,
+          "pnl": 26.2069
+        },
+        {
+          "step": 129,
+          "mid": 101.6453,
+          "bid": 101.114,
+          "ask": 102.6327,
+          "reservation": 101.8733,
+          "inventory": -1,
+          "pnl": 26.4383
+        },
+        {
+          "step": 130,
+          "mid": 101.6578,
+          "bid": 101.1258,
+          "ask": 102.6432,
+          "reservation": 101.8845,
+          "inventory": -1,
+          "pnl": 26.4258
+        },
+        {
+          "step": 131,
+          "mid": 101.5133,
+          "bid": 100.9806,
+          "ask": 102.4967,
+          "reservation": 101.7386,
+          "inventory": -1,
+          "pnl": 26.5703
+        },
+        {
+          "step": 132,
+          "mid": 101.564,
+          "bid": 101.0307,
+          "ask": 102.5454,
+          "reservation": 101.788,
+          "inventory": -1,
+          "pnl": 26.5196
+        },
+        {
+          "step": 133,
+          "mid": 101.4009,
+          "bid": 100.8669,
+          "ask": 102.3803,
+          "reservation": 101.6236,
+          "inventory": -1,
+          "pnl": 26.6827
+        },
+        {
+          "step": 134,
+          "mid": 101.3464,
+          "bid": 100.8117,
+          "ask": 102.3238,
+          "reservation": 101.5678,
+          "inventory": -2,
+          "pnl": 27.7146
+        },
+        {
+          "step": 135,
+          "mid": 101.3624,
+          "bid": 101.047,
+          "ask": 102.5578,
+          "reservation": 101.8024,
+          "inventory": -1,
+          "pnl": 27.998
+        },
+        {
+          "step": 136,
+          "mid": 101.4236,
+          "bid": 100.8876,
+          "ask": 102.397,
+          "reservation": 101.6423,
+          "inventory": -1,
+          "pnl": 27.9368
+        },
+        {
+          "step": 137,
+          "mid": 101.4463,
+          "bid": 100.9096,
+          "ask": 102.4177,
+          "reservation": 101.6637,
+          "inventory": 0,
+          "pnl": 28.4508
+        },
+        {
+          "step": 138,
+          "mid": 101.5065,
+          "bid": 100.7531,
+          "ask": 102.2599,
+          "reservation": 101.5065,
+          "inventory": 0,
+          "pnl": 29.9576
+        },
+        {
+          "step": 139,
+          "mid": 101.6023,
+          "bid": 100.8496,
+          "ask": 102.355,
+          "reservation": 101.6023,
+          "inventory": 0,
+          "pnl": 29.9576
+        },
+        {
+          "step": 140,
+          "mid": 101.4311,
+          "bid": 100.6791,
+          "ask": 102.1832,
+          "reservation": 101.4311,
+          "inventory": -1,
+          "pnl": 30.7096
+        },
+        {
+          "step": 141,
+          "mid": 101.5177,
+          "bid": 100.9783,
+          "ask": 102.4811,
+          "reservation": 101.7297,
+          "inventory": -1,
+          "pnl": 30.6231
+        },
+        {
+          "step": 142,
+          "mid": 101.6434,
+          "bid": 101.1034,
+          "ask": 102.6048,
+          "reservation": 101.8541,
+          "inventory": -2,
+          "pnl": 31.4587
+        },
+        {
+          "step": 143,
+          "mid": 101.5546,
+          "bid": 101.2232,
+          "ask": 102.7233,
+          "reservation": 101.9733,
+          "inventory": -1,
+          "pnl": 31.9678
+        },
+        {
+          "step": 144,
+          "mid": 101.7109,
+          "bid": 101.1695,
+          "ask": 102.6683,
+          "reservation": 101.9189,
+          "inventory": -1,
+          "pnl": 31.8115
+        },
+        {
+          "step": 145,
+          "mid": 101.6423,
+          "bid": 101.1002,
+          "ask": 102.5976,
+          "reservation": 101.8489,
+          "inventory": -1,
+          "pnl": 31.8801
+        },
+        {
+          "step": 146,
+          "mid": 101.6009,
+          "bid": 101.0582,
+          "ask": 102.5543,
+          "reservation": 101.8063,
+          "inventory": -1,
+          "pnl": 31.9215
+        },
+        {
+          "step": 147,
+          "mid": 101.4413,
+          "bid": 100.8979,
+          "ask": 102.3927,
+          "reservation": 101.6453,
+          "inventory": 0,
+          "pnl": 32.6244
+        },
+        {
+          "step": 148,
+          "mid": 101.4961,
+          "bid": 100.7494,
+          "ask": 102.2429,
+          "reservation": 101.4961,
+          "inventory": 0,
+          "pnl": 32.6244
+        },
+        {
+          "step": 149,
+          "mid": 101.6033,
+          "bid": 100.8573,
+          "ask": 102.3494,
+          "reservation": 101.6033,
+          "inventory": 1,
+          "pnl": 33.3705
+        },
+        {
+          "step": 150,
+          "mid": 101.4798,
+          "bid": 100.5344,
+          "ask": 102.0252,
+          "reservation": 101.2798,
+          "inventory": 1,
+          "pnl": 33.247
+        },
+        {
+          "step": 151,
+          "mid": 101.458,
+          "bid": 100.5146,
+          "ask": 102.004,
+          "reservation": 101.2593,
+          "inventory": 0,
+          "pnl": 33.7712
+        },
+        {
+          "step": 152,
+          "mid": 101.6104,
+          "bid": 100.8664,
+          "ask": 102.3545,
+          "reservation": 101.6104,
+          "inventory": 0,
+          "pnl": 33.7712
+        },
+        {
+          "step": 153,
+          "mid": 101.7337,
+          "bid": 100.9903,
+          "ask": 102.4771,
+          "reservation": 101.7337,
+          "inventory": 0,
+          "pnl": 33.7712
+        },
+        {
+          "step": 154,
+          "mid": 101.7779,
+          "bid": 101.0352,
+          "ask": 102.5207,
+          "reservation": 101.7779,
+          "inventory": 0,
+          "pnl": 33.7712
+        },
+        {
+          "step": 155,
+          "mid": 102.0032,
+          "bid": 101.2612,
+          "ask": 102.7453,
+          "reservation": 102.0032,
+          "inventory": 0,
+          "pnl": 35.2553
+        },
+        {
+          "step": 156,
+          "mid": 102.0217,
+          "bid": 101.2803,
+          "ask": 102.7631,
+          "reservation": 102.0217,
+          "inventory": 0,
+          "pnl": 35.2553
+        },
+        {
+          "step": 157,
+          "mid": 102.0602,
+          "bid": 101.3195,
+          "ask": 102.8009,
+          "reservation": 102.0602,
+          "inventory": 0,
+          "pnl": 35.2553
+        },
+        {
+          "step": 158,
+          "mid": 101.964,
+          "bid": 101.2239,
+          "ask": 102.704,
+          "reservation": 101.964,
+          "inventory": 0,
+          "pnl": 35.2553
+        },
+        {
+          "step": 159,
+          "mid": 101.8349,
+          "bid": 101.0956,
+          "ask": 102.5743,
+          "reservation": 101.8349,
+          "inventory": 1,
+          "pnl": 35.9947
+        },
+        {
+          "step": 160,
+          "mid": 102.0586,
+          "bid": 101.1332,
+          "ask": 102.6107,
+          "reservation": 101.872,
+          "inventory": 1,
+          "pnl": 36.2184
+        },
+        {
+          "step": 161,
+          "mid": 102.0988,
+          "bid": 101.1754,
+          "ask": 102.6515,
+          "reservation": 101.9134,
+          "inventory": 1,
+          "pnl": 36.2585
+        },
+        {
+          "step": 162,
+          "mid": 102.1202,
+          "bid": 101.1988,
+          "ask": 102.6736,
+          "reservation": 101.9362,
+          "inventory": 1,
+          "pnl": 36.2799
+        },
+        {
+          "step": 163,
+          "mid": 102.243,
+          "bid": 101.3236,
+          "ask": 102.7971,
+          "reservation": 102.0604,
+          "inventory": 1,
+          "pnl": 36.4027
+        },
+        {
+          "step": 164,
+          "mid": 102.543,
+          "bid": 101.6256,
+          "ask": 103.0977,
+          "reservation": 102.3616,
+          "inventory": 1,
+          "pnl": 36.7027
+        },
+        {
+          "step": 165,
+          "mid": 102.5535,
+          "bid": 101.6382,
+          "ask": 103.1089,
+          "reservation": 102.3735,
+          "inventory": 1,
+          "pnl": 36.7133
+        },
+        {
+          "step": 166,
+          "mid": 102.5339,
+          "bid": 101.6205,
+          "ask": 103.0899,
+          "reservation": 102.3552,
+          "inventory": 1,
+          "pnl": 36.6936
+        },
+        {
+          "step": 167,
+          "mid": 102.4355,
+          "bid": 101.5242,
+          "ask": 102.9923,
+          "reservation": 102.2582,
+          "inventory": 0,
+          "pnl": 37.152
+        },
+        {
+          "step": 168,
+          "mid": 102.5124,
+          "bid": 101.779,
+          "ask": 103.2458,
+          "reservation": 102.5124,
+          "inventory": -1,
+          "pnl": 37.8854
+        },
+        {
+          "step": 169,
+          "mid": 102.4793,
+          "bid": 101.9213,
+          "ask": 103.3867,
+          "reservation": 102.654,
+          "inventory": -1,
+          "pnl": 37.9184
+        },
+        {
+          "step": 170,
+          "mid": 102.5874,
+          "bid": 102.0286,
+          "ask": 103.4928,
+          "reservation": 102.7607,
+          "inventory": -2,
+          "pnl": 38.7158
+        },
+        {
+          "step": 171,
+          "mid": 102.3575,
+          "bid": 101.9701,
+          "ask": 103.4329,
+          "reservation": 102.7015,
+          "inventory": -2,
+          "pnl": 39.1755
+        },
+        {
+          "step": 172,
+          "mid": 102.4609,
+          "bid": 102.0715,
+          "ask": 103.5329,
+          "reservation": 102.8022,
+          "inventory": -2,
+          "pnl": 38.9688
+        },
+        {
+          "step": 173,
+          "mid": 102.1185,
+          "bid": 101.7272,
+          "ask": 103.1873,
+          "reservation": 102.4572,
+          "inventory": -2,
+          "pnl": 39.6534
+        },
+        {
+          "step": 174,
+          "mid": 102.1688,
+          "bid": 101.7754,
+          "ask": 103.2341,
+          "reservation": 102.5048,
+          "inventory": -2,
+          "pnl": 39.553
+        },
+        {
+          "step": 175,
+          "mid": 101.9885,
+          "bid": 101.5931,
+          "ask": 103.0506,
+          "reservation": 102.3218,
+          "inventory": -2,
+          "pnl": 39.9135
+        },
+        {
+          "step": 176,
+          "mid": 101.9786,
+          "bid": 101.5812,
+          "ask": 103.0373,
+          "reservation": 102.3092,
+          "inventory": -1,
+          "pnl": 40.3308
+        },
+        {
+          "step": 177,
+          "mid": 102.0557,
+          "bid": 101.4924,
+          "ask": 102.9471,
+          "reservation": 102.2197,
+          "inventory": 0,
+          "pnl": 40.817
+        },
+        {
+          "step": 178,
+          "mid": 102.2438,
+          "bid": 101.5171,
+          "ask": 102.9706,
+          "reservation": 102.2438,
+          "inventory": 0,
+          "pnl": 40.817
+        },
+        {
+          "step": 179,
+          "mid": 102.3981,
+          "bid": 101.672,
+          "ask": 103.1241,
+          "reservation": 102.3981,
+          "inventory": 1,
+          "pnl": 41.543
+        },
+        {
+          "step": 180,
+          "mid": 102.347,
+          "bid": 101.4616,
+          "ask": 102.9124,
+          "reservation": 102.187,
+          "inventory": 2,
+          "pnl": 42.3773
+        },
+        {
+          "step": 181,
+          "mid": 102.3768,
+          "bid": 101.3347,
+          "ask": 102.7842,
+          "reservation": 102.0595,
+          "inventory": 1,
+          "pnl": 42.8443
+        },
+        {
+          "step": 182,
+          "mid": 102.2681,
+          "bid": 101.3867,
+          "ask": 102.8348,
+          "reservation": 102.1108,
+          "inventory": 0,
+          "pnl": 43.3024
+        },
+        {
+          "step": 183,
+          "mid": 102.0873,
+          "bid": 101.3639,
+          "ask": 102.8107,
+          "reservation": 102.0873,
+          "inventory": 0,
+          "pnl": 43.3024
+        },
+        {
+          "step": 184,
+          "mid": 102.2199,
+          "bid": 101.4971,
+          "ask": 102.9426,
+          "reservation": 102.2199,
+          "inventory": -1,
+          "pnl": 44.0251
+        },
+        {
+          "step": 185,
+          "mid": 102.0251,
+          "bid": 101.4564,
+          "ask": 102.9005,
+          "reservation": 102.1785,
+          "inventory": -1,
+          "pnl": 44.2198
+        },
+        {
+          "step": 186,
+          "mid": 102.0044,
+          "bid": 101.435,
+          "ask": 102.8778,
+          "reservation": 102.1564,
+          "inventory": -1,
+          "pnl": 44.2405
+        },
+        {
+          "step": 187,
+          "mid": 102.0279,
+          "bid": 101.4579,
+          "ask": 102.8993,
+          "reservation": 102.1786,
+          "inventory": -1,
+          "pnl": 44.217
+        },
+        {
+          "step": 188,
+          "mid": 102.1044,
+          "bid": 101.5337,
+          "ask": 102.9738,
+          "reservation": 102.2538,
+          "inventory": -1,
+          "pnl": 44.1405
+        },
+        {
+          "step": 189,
+          "mid": 102.1387,
+          "bid": 101.5673,
+          "ask": 103.006,
+          "reservation": 102.2867,
+          "inventory": -1,
+          "pnl": 44.1063
+        },
+        {
+          "step": 190,
+          "mid": 102.1032,
+          "bid": 101.5312,
+          "ask": 102.9686,
+          "reservation": 102.2499,
+          "inventory": -1,
+          "pnl": 44.1418
+        },
+        {
+          "step": 191,
+          "mid": 101.9595,
+          "bid": 101.3868,
+          "ask": 102.8229,
+          "reservation": 102.1048,
+          "inventory": -1,
+          "pnl": 44.2855
+        },
+        {
+          "step": 192,
+          "mid": 101.8569,
+          "bid": 101.2835,
+          "ask": 102.7183,
+          "reservation": 102.0009,
+          "inventory": -1,
+          "pnl": 44.3881
+        },
+        {
+          "step": 193,
+          "mid": 101.8628,
+          "bid": 101.2887,
+          "ask": 102.7222,
+          "reservation": 102.0054,
+          "inventory": 0,
+          "pnl": 44.9562
+        },
+        {
+          "step": 194,
+          "mid": 101.9482,
+          "bid": 101.2321,
+          "ask": 102.6642,
+          "reservation": 101.9482,
+          "inventory": 1,
+          "pnl": 45.6723
+        },
+        {
+          "step": 195,
+          "mid": 102.0115,
+          "bid": 101.1561,
+          "ask": 102.5869,
+          "reservation": 101.8715,
+          "inventory": 1,
+          "pnl": 45.7356
+        },
+        {
+          "step": 196,
+          "mid": 102.0036,
+          "bid": 101.1503,
+          "ask": 102.5797,
+          "reservation": 101.865,
+          "inventory": 1,
+          "pnl": 45.7278
+        },
+        {
+          "step": 197,
+          "mid": 102.0256,
+          "bid": 101.1742,
+          "ask": 102.6023,
+          "reservation": 101.8882,
+          "inventory": 1,
+          "pnl": 45.7497
+        },
+        {
+          "step": 198,
+          "mid": 102.1697,
+          "bid": 101.3203,
+          "ask": 102.747,
+          "reservation": 102.0337,
+          "inventory": 1,
+          "pnl": 45.8938
+        },
+        {
+          "step": 199,
+          "mid": 101.8914,
+          "bid": 101.044,
+          "ask": 102.4694,
+          "reservation": 101.7567,
+          "inventory": 1,
+          "pnl": 45.6155
+        },
+        {
+          "step": 200,
+          "mid": 101.7676,
+          "bid": 100.9222,
+          "ask": 102.3463,
+          "reservation": 101.6343,
+          "inventory": 2,
+          "pnl": 46.3371
+        },
+        {
+          "step": 201,
+          "mid": 101.6317,
+          "bid": 100.6563,
+          "ask": 102.0791,
+          "reservation": 101.3677,
+          "inventory": 2,
+          "pnl": 46.0654
+        },
+        {
+          "step": 202,
+          "mid": 101.8178,
+          "bid": 100.8457,
+          "ask": 102.2671,
+          "reservation": 101.5564,
+          "inventory": 2,
+          "pnl": 46.4374
+        },
+        {
+          "step": 203,
+          "mid": 102.0281,
+          "bid": 101.0593,
+          "ask": 102.4795,
+          "reservation": 101.7694,
+          "inventory": 2,
+          "pnl": 46.858
+        },
+        {
+          "step": 204,
+          "mid": 101.8373,
+          "bid": 100.872,
+          "ask": 102.2907,
+          "reservation": 101.5813,
+          "inventory": 3,
+          "pnl": 47.442
+        },
+        {
+          "step": 205,
+          "mid": 101.7772,
+          "bid": 100.6885,
+          "ask": 102.1059,
+          "reservation": 101.3972,
+          "inventory": 3,
+          "pnl": 47.2616
+        },
+        {
+          "step": 206,
+          "mid": 101.5723,
+          "bid": 100.4882,
+          "ask": 101.9043,
+          "reservation": 101.1963,
+          "inventory": 3,
+          "pnl": 46.6468
+        },
+        {
+          "step": 207,
+          "mid": 101.7194,
+          "bid": 100.64,
+          "ask": 102.0548,
+          "reservation": 101.3474,
+          "inventory": 3,
+          "pnl": 47.0883
+        },
+        {
+          "step": 208,
+          "mid": 101.7819,
+          "bid": 100.7072,
+          "ask": 102.1206,
+          "reservation": 101.4139,
+          "inventory": 2,
+          "pnl": 47.6144
+        },
+        {
+          "step": 209,
+          "mid": 101.5873,
+          "bid": 100.6386,
+          "ask": 102.0507,
+          "reservation": 101.3446,
+          "inventory": 2,
+          "pnl": 48.6373
+        },
+        {
+          "step": 210,
+          "mid": 101.6144,
+          "bid": 100.6691,
+          "ask": 102.0798,
+          "reservation": 101.3744,
+          "inventory": 2,
+          "pnl": 48.6916
+        },
+        {
+          "step": 211,
+          "mid": 101.5213,
+          "bid": 100.5793,
+          "ask": 101.9887,
+          "reservation": 101.284,
+          "inventory": 2,
+          "pnl": 48.5053
+        },
+        {
+          "step": 212,
+          "mid": 101.5492,
+          "bid": 100.6105,
+          "ask": 102.0186,
+          "reservation": 101.3145,
+          "inventory": 2,
+          "pnl": 48.5611
+        },
+        {
+          "step": 213,
+          "mid": 101.4983,
+          "bid": 100.5629,
+          "ask": 101.9697,
+          "reservation": 101.2663,
+          "inventory": 3,
+          "pnl": 49.3947
+        },
+        {
+          "step": 214,
+          "mid": 101.4268,
+          "bid": 100.3801,
+          "ask": 101.7855,
+          "reservation": 101.0828,
+          "inventory": 4,
+          "pnl": 50.2268
+        },
+        {
+          "step": 215,
+          "mid": 101.3792,
+          "bid": 100.2239,
+          "ask": 101.628,
+          "reservation": 100.9259,
+          "inventory": 3,
+          "pnl": 50.2854
+        },
+        {
+          "step": 216,
+          "mid": 101.1006,
+          "bid": 100.0633,
+          "ask": 101.466,
+          "reservation": 100.7646,
+          "inventory": 3,
+          "pnl": 49.4496
+        },
+        {
+          "step": 217,
+          "mid": 101.0538,
+          "bid": 100.0211,
+          "ask": 101.4226,
+          "reservation": 100.7218,
+          "inventory": 3,
+          "pnl": 49.3092
+        },
+        {
+          "step": 218,
+          "mid": 101.0208,
+          "bid": 99.9927,
+          "ask": 101.3928,
+          "reservation": 100.6928,
+          "inventory": 2,
+          "pnl": 49.5821
+        },
+        {
+          "step": 219,
+          "mid": 101.0877,
+          "bid": 100.1723,
+          "ask": 101.5711,
+          "reservation": 100.8717,
+          "inventory": 2,
+          "pnl": 49.7159
+        },
+        {
+          "step": 220,
+          "mid": 101.1685,
+          "bid": 100.2564,
+          "ask": 101.6538,
+          "reservation": 100.9551,
+          "inventory": 2,
+          "pnl": 49.8774
+        },
+        {
+          "step": 221,
+          "mid": 101.1295,
+          "bid": 100.2208,
+          "ask": 101.6169,
+          "reservation": 100.9188,
+          "inventory": 2,
+          "pnl": 49.7995
+        },
+        {
+          "step": 222,
+          "mid": 100.9297,
+          "bid": 100.0243,
+          "ask": 101.419,
+          "reservation": 100.7217,
+          "inventory": 2,
+          "pnl": 49.3998
+        },
+        {
+          "step": 223,
+          "mid": 101.143,
+          "bid": 100.241,
+          "ask": 101.6344,
+          "reservation": 100.9377,
+          "inventory": 2,
+          "pnl": 49.8266
+        },
+        {
+          "step": 224,
+          "mid": 101.0156,
+          "bid": 100.1169,
+          "ask": 101.509,
+          "reservation": 100.8129,
+          "inventory": 1,
+          "pnl": 50.0651
+        },
+        {
+          "step": 225,
+          "mid": 100.9152,
+          "bid": 100.1198,
+          "ask": 101.5106,
+          "reservation": 100.8152,
+          "inventory": 1,
+          "pnl": 49.9647
+        },
+        {
+          "step": 226,
+          "mid": 100.8778,
+          "bid": 100.0845,
+          "ask": 101.4739,
+          "reservation": 100.7792,
+          "inventory": 1,
+          "pnl": 49.9273
+        },
+        {
+          "step": 227,
+          "mid": 100.7736,
+          "bid": 99.9823,
+          "ask": 101.3704,
+          "reservation": 100.6763,
+          "inventory": 1,
+          "pnl": 49.8231
+        },
+        {
+          "step": 228,
+          "mid": 100.5767,
+          "bid": 99.7873,
+          "ask": 101.1741,
+          "reservation": 100.4807,
+          "inventory": 1,
+          "pnl": 49.6262
+        },
+        {
+          "step": 229,
+          "mid": 100.5163,
+          "bid": 99.7289,
+          "ask": 101.1144,
+          "reservation": 100.4217,
+          "inventory": 1,
+          "pnl": 49.5658
+        },
+        {
+          "step": 230,
+          "mid": 100.5478,
+          "bid": 99.7624,
+          "ask": 101.1465,
+          "reservation": 100.4544,
+          "inventory": 1,
+          "pnl": 49.5973
+        },
+        {
+          "step": 231,
+          "mid": 100.6443,
+          "bid": 99.8609,
+          "ask": 101.2437,
+          "reservation": 100.5523,
+          "inventory": 1,
+          "pnl": 49.6938
+        },
+        {
+          "step": 232,
+          "mid": 100.6888,
+          "bid": 99.9074,
+          "ask": 101.2888,
+          "reservation": 100.5981,
+          "inventory": 1,
+          "pnl": 49.7382
+        },
+        {
+          "step": 233,
+          "mid": 100.6695,
+          "bid": 99.8901,
+          "ask": 101.2702,
+          "reservation": 100.5801,
+          "inventory": 1,
+          "pnl": 49.719
+        },
+        {
+          "step": 234,
+          "mid": 100.814,
+          "bid": 100.0366,
+          "ask": 101.4154,
+          "reservation": 100.726,
+          "inventory": 1,
+          "pnl": 49.8635
+        },
+        {
+          "step": 235,
+          "mid": 100.7562,
+          "bid": 99.9808,
+          "ask": 101.3582,
+          "reservation": 100.6695,
+          "inventory": 0,
+          "pnl": 50.4077
+        },
+        {
+          "step": 236,
+          "mid": 100.8475,
+          "bid": 100.1594,
+          "ask": 101.5356,
+          "reservation": 100.8475,
+          "inventory": 1,
+          "pnl": 51.0958
+        },
+        {
+          "step": 237,
+          "mid": 100.7985,
+          "bid": 100.0271,
+          "ask": 101.4018,
+          "reservation": 100.7145,
+          "inventory": 1,
+          "pnl": 51.0467
+        },
+        {
+          "step": 238,
+          "mid": 100.9084,
+          "bid": 100.139,
+          "ask": 101.5124,
+          "reservation": 100.8257,
+          "inventory": 0,
+          "pnl": 51.7607
+        },
+        {
+          "step": 239,
+          "mid": 100.818,
+          "bid": 100.132,
+          "ask": 101.5041,
+          "reservation": 100.818,
+          "inventory": -1,
+          "pnl": 52.4468
+        },
+        {
+          "step": 240,
+          "mid": 100.7124,
+          "bid": 100.107,
+          "ask": 101.4778,
+          "reservation": 100.7924,
+          "inventory": -1,
+          "pnl": 52.5524
+        },
+        {
+          "step": 241,
+          "mid": 100.6841,
+          "bid": 100.078,
+          "ask": 101.4475,
+          "reservation": 100.7627,
+          "inventory": 0,
+          "pnl": 53.1868
+        },
+        {
+          "step": 242,
+          "mid": 100.8052,
+          "bid": 100.1212,
+          "ask": 101.4893,
+          "reservation": 100.8052,
+          "inventory": 0,
+          "pnl": 53.1868
+        },
+        {
+          "step": 243,
+          "mid": 100.8697,
+          "bid": 100.1863,
+          "ask": 101.5531,
+          "reservation": 100.8697,
+          "inventory": 0,
+          "pnl": 53.1868
+        },
+        {
+          "step": 244,
+          "mid": 100.8681,
+          "bid": 100.1854,
+          "ask": 101.5509,
+          "reservation": 100.8681,
+          "inventory": 1,
+          "pnl": 53.8695
+        },
+        {
+          "step": 245,
+          "mid": 100.8667,
+          "bid": 100.1114,
+          "ask": 101.4755,
+          "reservation": 100.7934,
+          "inventory": 1,
+          "pnl": 53.8681
+        },
+        {
+          "step": 246,
+          "mid": 100.6862,
+          "bid": 99.9328,
+          "ask": 101.2956,
+          "reservation": 100.6142,
+          "inventory": 1,
+          "pnl": 53.6876
+        },
+        {
+          "step": 247,
+          "mid": 100.5682,
+          "bid": 99.8168,
+          "ask": 101.1782,
+          "reservation": 100.4975,
+          "inventory": 1,
+          "pnl": 53.5695
+        },
+        {
+          "step": 248,
+          "mid": 100.3048,
+          "bid": 99.5554,
+          "ask": 100.9155,
+          "reservation": 100.2355,
+          "inventory": 1,
+          "pnl": 53.3062
+        },
+        {
+          "step": 249,
+          "mid": 100.4735,
+          "bid": 99.7261,
+          "ask": 101.0849,
+          "reservation": 100.4055,
+          "inventory": 1,
+          "pnl": 53.4749
+        },
+        {
+          "step": 250,
+          "mid": 100.3419,
+          "bid": 99.5965,
+          "ask": 100.9539,
+          "reservation": 100.2752,
+          "inventory": 1,
+          "pnl": 53.3432
+        },
+        {
+          "step": 251,
+          "mid": 100.3486,
+          "bid": 99.6052,
+          "ask": 100.9613,
+          "reservation": 100.2833,
+          "inventory": 1,
+          "pnl": 54.7061
+        },
+        {
+          "step": 252,
+          "mid": 100.3807,
+          "bid": 99.6393,
+          "ask": 100.9941,
+          "reservation": 100.3167,
+          "inventory": 2,
+          "pnl": 55.4796
+        },
+        {
+          "step": 253,
+          "mid": 100.4739,
+          "bid": 99.6719,
+          "ask": 101.0253,
+          "reservation": 100.3486,
+          "inventory": 3,
+          "pnl": 56.468
+        },
+        {
+          "step": 254,
+          "mid": 100.5896,
+          "bid": 99.7295,
+          "ask": 101.0816,
+          "reservation": 100.4056,
+          "inventory": 3,
+          "pnl": 56.815
+        },
+        {
+          "step": 255,
+          "mid": 100.3748,
+          "bid": 99.5194,
+          "ask": 100.8702,
+          "reservation": 100.1948,
+          "inventory": 4,
+          "pnl": 57.0261
+        },
+        {
+          "step": 256,
+          "mid": 100.5824,
+          "bid": 99.673,
+          "ask": 101.0224,
+          "reservation": 100.3477,
+          "inventory": 4,
+          "pnl": 57.8564
+        },
+        {
+          "step": 257,
+          "mid": 100.4793,
+          "bid": 99.5759,
+          "ask": 100.924,
+          "reservation": 100.2499,
+          "inventory": 4,
+          "pnl": 57.4439
+        },
+        {
+          "step": 258,
+          "mid": 100.3621,
+          "bid": 99.4647,
+          "ask": 100.8114,
+          "reservation": 100.1381,
+          "inventory": 4,
+          "pnl": 56.975
+        },
+        {
+          "step": 259,
+          "mid": 100.4932,
+          "bid": 99.6018,
+          "ask": 100.9473,
+          "reservation": 100.2746,
+          "inventory": 4,
+          "pnl": 57.4998
+        },
+        {
+          "step": 260,
+          "mid": 100.5671,
+          "bid": 99.6817,
+          "ask": 101.0258,
+          "reservation": 100.3538,
+          "inventory": 3,
+          "pnl": 58.2539
+        },
+        {
+          "step": 261,
+          "mid": 100.6405,
+          "bid": 99.8131,
+          "ask": 101.1558,
+          "reservation": 100.4845,
+          "inventory": 2,
+          "pnl": 58.9894
+        },
+        {
+          "step": 262,
+          "mid": 100.6798,
+          "bid": 99.9078,
+          "ask": 101.2492,
+          "reservation": 100.5785,
+          "inventory": 1,
+          "pnl": 59.6375
+        },
+        {
+          "step": 263,
+          "mid": 100.6156,
+          "bid": 99.8962,
+          "ask": 101.2363,
+          "reservation": 100.5663,
+          "inventory": 1,
+          "pnl": 59.5733
+        },
+        {
+          "step": 264,
+          "mid": 100.8152,
+          "bid": 100.0978,
+          "ask": 101.4366,
+          "reservation": 100.7672,
+          "inventory": 1,
+          "pnl": 59.7729
+        },
+        {
+          "step": 265,
+          "mid": 100.9712,
+          "bid": 100.2558,
+          "ask": 101.5932,
+          "reservation": 100.9245,
+          "inventory": 1,
+          "pnl": 61.2663
+        },
+        {
+          "step": 266,
+          "mid": 100.8449,
+          "bid": 100.1315,
+          "ask": 101.4676,
+          "reservation": 100.7996,
+          "inventory": 1,
+          "pnl": 61.14
+        },
+        {
+          "step": 267,
+          "mid": 100.6945,
+          "bid": 99.9831,
+          "ask": 101.3179,
+          "reservation": 100.6505,
+          "inventory": 1,
+          "pnl": 62.3244
+        },
+        {
+          "step": 268,
+          "mid": 100.9021,
+          "bid": 100.1927,
+          "ask": 101.5261,
+          "reservation": 100.8594,
+          "inventory": 0,
+          "pnl": 63.156
+        },
+        {
+          "step": 269,
+          "mid": 100.9308,
+          "bid": 100.2647,
+          "ask": 101.5969,
+          "reservation": 100.9308,
+          "inventory": 0,
+          "pnl": 63.156
+        },
+        {
+          "step": 270,
+          "mid": 100.8058,
+          "bid": 100.1404,
+          "ask": 101.4712,
+          "reservation": 100.8058,
+          "inventory": -1,
+          "pnl": 63.8214
+        },
+        {
+          "step": 271,
+          "mid": 100.6614,
+          "bid": 100.0354,
+          "ask": 101.3648,
+          "reservation": 100.7001,
+          "inventory": -1,
+          "pnl": 63.9658
+        },
+        {
+          "step": 272,
+          "mid": 100.4551,
+          "bid": 99.8284,
+          "ask": 101.1565,
+          "reservation": 100.4925,
+          "inventory": 0,
+          "pnl": 64.7988
+        },
+        {
+          "step": 273,
+          "mid": 100.5774,
+          "bid": 99.914,
+          "ask": 101.2408,
+          "reservation": 100.5774,
+          "inventory": 0,
+          "pnl": 64.7988
+        },
+        {
+          "step": 274,
+          "mid": 100.4799,
+          "bid": 99.8171,
+          "ask": 101.1426,
+          "reservation": 100.4799,
+          "inventory": 0,
+          "pnl": 64.7988
+        },
+        {
+          "step": 275,
+          "mid": 100.5237,
+          "bid": 99.8616,
+          "ask": 101.1857,
+          "reservation": 100.5237,
+          "inventory": 0,
+          "pnl": 64.7988
+        },
+        {
+          "step": 276,
+          "mid": 100.5084,
+          "bid": 99.847,
+          "ask": 101.1698,
+          "reservation": 100.5084,
+          "inventory": 0,
+          "pnl": 64.7988
+        },
+        {
+          "step": 277,
+          "mid": 100.5335,
+          "bid": 99.8727,
+          "ask": 101.1942,
+          "reservation": 100.5335,
+          "inventory": 1,
+          "pnl": 65.4595
+        },
+        {
+          "step": 278,
+          "mid": 100.5627,
+          "bid": 99.8733,
+          "ask": 101.1934,
+          "reservation": 100.5333,
+          "inventory": 0,
+          "pnl": 66.1194
+        },
+        {
+          "step": 279,
+          "mid": 100.5986,
+          "bid": 99.9392,
+          "ask": 101.258,
+          "reservation": 100.5986,
+          "inventory": 0,
+          "pnl": 66.1194
+        }
+      ],
+      "summary": {
+        "finalPnl": 66.12,
+        "fills": 98,
+        "maxAbsInventory": 4,
+        "episodeSharpe": 9.74,
+        "avgSpread": 1.5048
+      }
+    }
+  }
+}
